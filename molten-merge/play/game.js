@@ -1086,11 +1086,18 @@ function rewardsReady() {
   return PREVIEW || typeof TT.createRewardedVideoAd === 'function';
 }
 
+// Call the SDK by its full name (TTMinis.game.* or tt.*), not through the TT alias, so
+// TikTok's static checks (ttmg check, review tooling) can see the ad integration.
+function createRewardedAd(opts) {
+  if (typeof TTMinis !== 'undefined' && TTMinis.game) return TTMinis.game.createRewardedVideoAd(opts);
+  return tt.createRewardedVideoAd(opts);
+}
+
 function showRewardedAd(onReward) {
   if (adBusy) return;
   if (!PREVIEW && !CONFIG.rewardedAdUnitId) { showToast(T('adNoId')); return; }
   adBusy = true;
-  const ad = TT.createRewardedVideoAd({ adUnitId: CONFIG.rewardedAdUnitId || 'preview' });
+  const ad = createRewardedAd({ adUnitId: CONFIG.rewardedAdUnitId || 'preview' });
   audio.pauseBgm();
   const finish = () => {
     adBusy = false;
