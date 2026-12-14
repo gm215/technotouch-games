@@ -8,7 +8,10 @@
 const CONFIG = {
   version: '1.0.0',
   company: 'TECHNOTOUCH METALS TRADING L.L.C',
-  rewardedAdUnitId: '',  // In-App Ads > rewarded ad unit id
+  // REQUIRED before upload: Developer Portal > your game > Operation > Monetization >
+  // In-App Ads > Ad placements > Add ad placement (type: Rewarded ad), switch it to Active,
+  // then paste its Placement ID here. Without it the ad buttons cannot play an ad.
+  rewardedAdUnitId: '',
   loginBackendUrl: '',   // optional: your server that exchanges the login code for an open_id
 };
 
@@ -64,6 +67,7 @@ const TEXT = {
     howAim: 'Drag to aim, release to drop', howFuse: 'Two identical metals fuse into a rarer one',
     orderDone: 'ORDER COMPLETE!', orderLost: 'Order expired', hotNow: (m) => `${m} is HOT: double points`,
     combo: (n) => `COMBO x${n}`, pure: 'PURE PLATINUM!', adFail: 'Ad not available, try later',
+    adGift: 'WATCH AD: +1 FREE MELT', adNoId: 'Ad placement ID missing in game.js',
     shortcut: 'Add to Home: +1 Melt', profile: 'Visit Profile: +1 Melt', gift: '+1 Free Melt!', noGift: 'Reward already claimed',
     presents: 'presents', collection: 'Forged', rights: 'All rights reserved.',
     swap: 'SWAP', catalyst: 'Catalyst incoming: it upgrades any metal!', adCat: 'AD: Catalyst', newMetal: (m) => `NEW METAL: ${m}`,
@@ -79,6 +83,7 @@ const TEXT = {
     howAim: 'اسحب للتصويب وارفع إصبعك للإسقاط', howFuse: 'كل معدنين متطابقين يندمجان في معدن أندر',
     orderDone: 'اكتملت الطلبية!', orderLost: 'انتهت الطلبية', hotNow: (m) => `${m} رائج: نقاط مضاعفة`,
     combo: (n) => `سلسلة x${n}`, pure: 'بلاتين خالص!', adFail: 'الإعلان غير متاح الآن',
+    adGift: 'شاهد إعلانًا: +1 صهر مجاني', adNoId: 'Ad placement ID missing in game.js',
     shortcut: 'أضف للشاشة: +1 صهر', profile: 'زيارة الملف: +1 صهر', gift: '+1 صهر مجاني!', noGift: 'تم استلام المكافأة',
     presents: 'تقدّم', collection: 'المصنوع', rights: 'جميع الحقوق محفوظة.',
     swap: 'تبديل', catalyst: 'المحفّز قادم: يرقّي أي معدن!', adCat: 'إعلان: محفّز', newMetal: (m) => `معدن جديد: ${m}`,
@@ -995,7 +1000,8 @@ function drawMenu() {
   fitText(T('tag'), W / 2, H * 0.27 + 72 * S, 15 * S, W - 40, '#ffdcb0', 'center', 600);
 
   const w = Math.min(W - 72, 270 * S), x = (W - w) / 2;
-  let y = H * 0.5;
+  // Lift the menu one row when the ad button is shown, so it still fits small phones.
+  let y = H * 0.5 - (rewardsReady() ? 46 * S : 0);
   button('play', x, y, w, 62 * S, T('play'), 'gold', () => { newGame(); setScreen('play'); });
   y += 72 * S;
   text(`${T('best')}: ${save.best}`, W / 2, y + 2, 16 * S, '#fff', 'center', 700);
@@ -1021,6 +1027,10 @@ function drawMenu() {
   });
   button('about', x + half + 8, y, half, small, T('about'), 'ghost', () => setScreen('about'));
   y += small + 8;
+  if (rewardsReady()) {
+    button('adgift', x, y, w, small, T('adGift'), 'green', () => showRewardedAd(grantToken));
+    y += small + 8;
+  }
   if (canUse('addShortcut')) {
     button('shortcut', x, y, half, small, T('shortcut'), 'steel', claimShortcut);
   }
@@ -1069,12 +1079,16 @@ function drawPause() {
   });
 }
 
+// The ad buttons are always shown wherever the runtime has rewarded ads, so reviewers can
+// find them from the first screen. A missing placement ID no longer hides them: it shows a
+// clear message instead, so a build without the ID is caught in testing, not in review.
 function rewardsReady() {
-  return (PREVIEW || !!CONFIG.rewardedAdUnitId) && typeof TT.createRewardedVideoAd === 'function';
+  return PREVIEW || typeof TT.createRewardedVideoAd === 'function';
 }
 
 function showRewardedAd(onReward) {
   if (adBusy) return;
+  if (!PREVIEW && !CONFIG.rewardedAdUnitId) { showToast(T('adNoId')); return; }
   adBusy = true;
   const ad = TT.createRewardedVideoAd({ adUnitId: CONFIG.rewardedAdUnitId || 'preview' });
   audio.pauseBgm();
